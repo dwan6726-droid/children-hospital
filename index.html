@@ -16,4 +16,81 @@ btn.onclick = function () {
   document.getElementById('reg').showModal();
 };
 start();
+const chatButton = document.createElement('button');
+chatButton.textContent = '💬 병원 메신저';
+chatButton.style.cssText = 'position:fixed;right:20px;bottom:20px;background:#1769aa;color:white;padding:14px;border:0;border-radius:8px;z-index:9999';
+document.body.appendChild(chatButton);
+
+const chatBox = document.createElement('dialog');
+chatBox.style.cssText = 'width:420px;max-width:90vw;border:1px solid #aaa;border-radius:12px;padding:20px';
+chatBox.innerHTML = `
+<h2>💬 병원 메신저</h2>
+<select id="chatTarget">
+<option>전체</option>
+<option>의사</option>
+<option>간호사</option>
+<option>원무과</option>
+</select>
+<div id="chatMessages" style="height:300px;overflow:auto;background:#f0f4f8;padding:12px;margin:10px 0"></div>
+<input id="chatInput" placeholder="메시지를 입력하세요" maxlength="1000">
+<button id="chatSend">전송</button>
+<button id="chatClose">닫기</button>`;
+document.body.appendChild(chatBox);
+
+async function loadChat(){
+  if(!room || !chatBox.open) return;
+  try {
+    const response = await fetch('/chat?room='+encodeURIComponent(room));
+    if(!response.ok) throw Error();
+    const messages = await response.json();
+    const area = document.getElementById('chatMessages');
+    area.replaceChildren();
+    messages.filter(m =>
+      m.target === '전체' ||
+      m.target === role ||
+      m.role === role
+    ).forEach(m => {
+      const line = document.createElement('p');
+      line.textContent = m.name+' ('+m.role+' → '+m.target+'): '+m.message;
+      area.appendChild(line);
+    });
+    area.scrollTop = area.scrollHeight;
+  } catch(e) {
+    document.getElementById('chatMessages').textContent = '메신저 연결 실패';
+  }
+}
+
+async function sendChat(){
+  const input = document.getElementById('chatInput');
+  if(!input.value.trim()) return;
+  try {
+    const response = await fetch('/chat',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        room:room,
+        name:nickname,
+        role:role,
+        target:document.getElementById('chatTarget').value,
+        message:input.value
+      })
+    });
+    if(!response.ok) throw Error();
+    input.value='';
+    loadChat();
+  } catch(e) {
+    alert('메시지 전송 실패');
+  }
+}
+
+chatButton.onclick = () => {
+  chatBox.showModal();
+  loadChat();
+};
+document.getElementById('chatClose').onclick = () => chatBox.close();
+document.getElementById('chatSend').onclick = sendChat;
+document.getElementById('chatInput').onkeydown = e => {
+  if(e.key === 'Enter') sendChat();
+};
+setInterval(loadChat,2000);
 </script></html>
