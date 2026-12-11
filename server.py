@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlparse,parse_qs
 DB=os.environ.get('DB_PATH','hospital.db')
 def db():
- c=sqlite3.connect(DB,timeout=15);c.execute('create table if not exists rooms (code text primary key, data text not null)');c.execute('create table if not exists messages (id integer primary key, room text, sender text, role text, target text, body text, time text default current_timestamp)');return c
+ c=sqlite3.connect(DB,timeout=15);c.execute('create table if not exists rooms (code text primary key, data text not null)');return c
 class Handler(BaseHTTPRequestHandler):
  def reply(self,n,v):
   b=json.dumps(v,ensure_ascii=False).encode();self.send_response(n);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(b)
@@ -12,11 +12,6 @@ class Handler(BaseHTTPRequestHandler):
   u=urlparse(self.path)
   if u.path=='/':
    b=Path(__file__).with_name('index.html').read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.end_headers();self.wfile.write(b);return
-  if u.path=='/chat':
-   code=parse_qs(u.query).get('room',[''])[0]
-   with db() as c:
-    rows=c.execute('select id,sender,role,target,body,time from messages where room=? order by id desc limit 200',(code,)).fetchall()
-   return self.reply(200,[dict(zip(['id','sender','role','target','body','time'],r)) for r in reversed(rows)])
   if u.path!='/api':return self.reply(404,{})
   code=parse_qs(u.query).get('room',[''])[0]
   with db() as c:r=c.execute('select data from rooms where code=?',(code,)).fetchone()
@@ -30,9 +25,6 @@ class Handler(BaseHTTPRequestHandler):
     if op=='create':
      code=secrets.token_hex(8);c.execute('insert into rooms values (?,?)',(code,'[]'));c.commit();return self.reply(200,{'room':code})
     code=x['room'];r=c.execute('select data from rooms where code=?',(code,)).fetchone();assert r
-    if op=='chat':
-     role=x['role'];target=x['target'];body=str(x['body']).strip();assert role in ['간호사','의사','원무과'] and target in ['전체','간호사','의사','원무과'] and 0<len(body)<=1000
-     c.execute('insert into messages(room,sender,role,target,body) values(?,?,?,?,?)',(code,str(x['name'])[:60],role,target,body));c.commit();return self.reply(200,{'ok':True})
     a=json.loads(r[0]);role=x['role'];assert role in ['간호사','의사','원무과'];p=x['patient'];assert re.fullmatch('[a-zA-Z0-9]+',p['id'])
     old=next((v for v in a if v['id']==p['id']),None)
     if op=='register':
