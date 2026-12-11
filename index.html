@@ -9,8 +9,8 @@ async function start(){data=[];let code=new URLSearchParams(location.search).get
 const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '＋ 입원 등록');
 btn.removeAttribute('onclick');
 btn.onclick = function () {
-  if (role !== '원무과') {
-    alert('원무과 역할만 입원 등록 가능');
+  if (role !== '의사') {
+    alert('의사 역할만 입원 등록 가능');
     return;
   }
   document.getElementById('reg').showModal();
