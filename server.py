@@ -28,11 +28,11 @@ class Handler(BaseHTTPRequestHandler):
     a=json.loads(r[0]);role=x['role'];assert role in ['간호사','의사','원무과'];p=x['patient'];assert re.fullmatch('[a-zA-Z0-9]+',p['id'])
     old=next((v for v in a if v['id']==p['id']),None)
     if op=='register':
-     assert role=='원무과' and old is None and len(p['info'])==8;p['records']=[];p['state']='in';a.append(p)
+     assert role=='의사' and old is None and len(p['info'])==8;p['records']=[];p['state']='in';a.append(p)
     elif op=='discharge':
-     assert role=='원무과' and old and old['state']=='in';old['state']='out';old['discharge']=p['discharge']
+     assert role=='의사' and old and old['state']=='in';old['state']='out';old['discharge']=p['discharge']
     elif op=='record':
-     assert old and old['state']=='in';r=p['record'];assert role!='원무과' and (r['tab']=='의사처방')==(role=='의사');assert isinstance(r['values'],list);r['nurse']=str(x['name'])[:60]+' ('+role+')';old['records'].append(r)
+     assert old and old['state']=='in';r=p['record'];assert role!='의사' and (r['tab']=='의사처방')==(role=='의사');assert isinstance(r['values'],list);r['nurse']=str(x['name'])[:60]+' ('+role+')';old['records'].append(r)
     else:raise ValueError()
     c.execute('update rooms set data=? where code=?',(json.dumps(a,ensure_ascii=False),code));c.commit()
    self.reply(200,a)
