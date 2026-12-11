@@ -37,4 +37,37 @@ class Handler(BaseHTTPRequestHandler):
     c.execute('update rooms set data=? where code=?',(json.dumps(a,ensure_ascii=False),code));c.commit()
    self.reply(200,a)
   except Exception:self.reply(400,{'error':'저장 실패: 권한 또는 입력 내용을 확인하세요.'})
-if __name__=='__main__':ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT',8080))),Handler).serve_forever()
+class ChatHandler(Handler):
+ def do_GET(self):
+  u=urlparse(self.path)
+  if u.path!='/chat':
+   return super().do_GET()
+  code=parse_qs(u.query).get('room',[''])[0]
+  with db() as c:
+   if not c.execute('select 1 from rooms where code=?',(code,)).fetchone():
+    return self.reply(404,{'error':'병원 없음'})
+   c.execute('create table if not exists chat (id integer primary key, room text, name text, role text, target text, message text)')
+   rows=c.execute('select name,role,target,message from chat where room=? order by id desc limit 100',(code,)).fetchall()
+  self.reply(200,[dict(zip(['name','role','target','message'],r)) for r in reversed(rows)])
+
+ def do_POST(self):
+  if urlparse(self.path).path!='/chat':
+   return super().do_POST()
+  try:
+   n=int(self.headers.get('Content-Length',0))
+   assert 0<n<16000
+   x=json.loads(self.rfile.read(n))
+   assert x['role'] in ['의사','간호사','원무과']
+   assert x['target'] in ['전체','의사','간호사','원무과']
+   message=str(x['message']).strip()[:1000]
+   assert message
+   with db() as c:
+    assert c.execute('select 1 from rooms where code=?',(x['room'],)).fetchone()
+    c.execute('create table if not exists chat (id integer primary key, room text, name text, role text, target text, message text)')
+    c.execute('insert into chat(room,name,role,target,message) values(?,?,?,?,?)',(x['room'],str(x['name'])[:60],x['role'],x['target'],message))
+   self.reply(200,{'ok':True})
+  except Exception:
+   self.reply(400,{'error':'메시지 전송 실패'})
+
+if __name__=='__main__':
+ ThreadingHTTPServer(('0.0.0.0',int(os.environ.get('PORT',8080))),ChatHandler).serve_forever()
