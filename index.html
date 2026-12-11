@@ -6,11 +6,14 @@ async function sync(){if(!room||busy)return;try{let r=await fetch('/api?room='+e
 async function save(){busy=true;try{let p=data.find(v=>!snapshot.some(q=>q.id===v.id))||data.find(v=>{let q=snapshot.find(q=>q.id===v.id);return q&&JSON.stringify(q)!==JSON.stringify(v)});if(!p)return;let old=snapshot.find(q=>q.id===p.id),op=!old?'register':old.state!==p.state?'discharge':'record';let payload=op==='record'?{id:p.id,record:p.records.at(-1)}:p;data=await api({op,room,role,name:nickname,patient:payload});snapshot=structuredClone(data);$('status').textContent='공유 저장 완료';list();render()}catch(e){data=structuredClone(snapshot);list();render();alert(e.message)}finally{busy=false}}
 async function share(){try{await navigator.clipboard.writeText(location.origin+'/?room='+room);alert('초대 링크 복사 완료')}catch(e){prompt('초대 링크',location.origin+'/?room='+room)}}
 async function start(){data=[];let code=new URLSearchParams(location.search).get('room');nickname=prompt('가상 닉네임을 입력하세요')||'체험자';role=prompt('역할 선택: 간호사 / 의사 / 원무과','간호사');if(!['간호사','의사','원무과'].includes(role)){alert('역할을 다시 선택하세요');return start()}try{room=code|| (await api({op:'create'})).room;history.replaceState(null,'','/?room='+room);$('identity').textContent=nickname+' · '+role;await sync();list();render();setInterval(sync,1500)}catch(e){alert('서버 연결 실패')}}
-document.querySelector('button.primary').onclick = function () {
+const btn = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '＋ 입원 등록');
+btn.removeAttribute('onclick');
+btn.onclick = function () {
   if (role !== '원무과') {
     alert('원무과 역할만 입원 등록 가능');
     return;
   }
   document.getElementById('reg').showModal();
 };
-start();</script></html>
+start();
+</script></html>
